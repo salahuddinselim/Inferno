@@ -1,0 +1,25 @@
+# Node / frontend
+node_modules/
+apps/desktop/dist/
+
+# Rust / Tauri build artifacts
+apps/desktop/src-tauri/target/
+
+# The Go service binary is a build artifact rebuilt by scripts/build-installer.ps1
+apps/desktop/src-tauri/resources/inferno-service.exe
+
+# Go
+*.test
+*.out
+services/core/inferno-service*
+
+# Local state and environment
+.env
+.env.*
+*.local
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp

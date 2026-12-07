@@ -1,0 +1,23 @@
+{
+  "name": "inferno",
+  "private": true,
+  "version": "0.1.0",
+  "description": "INFERNO - Protect Every Connection. Local-first network protection for Windows by SabrWare.",
+  "workspaces": [
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @inferno/desktop",
+    "build": "npm run build -w @inferno/desktop",
+    "typecheck": "npm run typecheck -w @inferno/desktop",
+    "test": "npm run test -w @inferno/desktop",
+    "preview": "npm run preview -w @inferno/desktop",
+    "tauri": "npm run tauri -w @inferno/desktop"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

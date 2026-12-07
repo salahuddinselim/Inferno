@@ -1,0 +1,130 @@
+/* INFERNO design tokens. All visual decisions flow through these variables. */
+
+:root {
+  /* Brand palette — used selectively, never as the whole surface. */
+  --inferno-red: #f04444;
+  --flame-orange: #ff6b35;
+  --amber: #ffaa45;
+  --soft-red: #ff7777;
+
+  --inferno-red-rgb: 240, 68, 68;
+  --flame-orange-rgb: 255, 107, 53;
+  --amber-rgb: 255, 170, 69;
+
+  /* Status palette — identical in both themes. */
+  --status-protected: #27ae75;
+  --status-warning: #e5a33a;
+  --status-critical: #e84b4b;
+  --status-info: #4d9be8;
+  --status-protected-rgb: 39, 174, 117;
+  --status-warning-rgb: 229, 163, 58;
+  --status-critical-rgb: 232, 75, 75;
+  --status-info-rgb: 77, 155, 232;
+
+  /* Glass system — opacity is user-adjustable and centralized here. */
+  --glass-opacity: 0.6;
+  --glass-blur: 24px;
+  --glass-border-opacity: 0.12;
+  --glass-saturate: 1.35;
+
+  /* Radii */
+  --radius-panel: 24px;
+  --radius-card: 18px;
+  --radius-control: 11px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --sidebar-width: 220px;
+  --header-height: 64px;
+  --content-padding: 28px;
+  --card-padding: 20px;
+  --section-gap: 16px;
+
+  /* Motion */
+  --duration-micro: 150ms;
+  --duration-menu: 180ms;
+  --duration-modal: 210ms;
+  --duration-page: 230ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Typography */
+  --font-sans: "Inter Variable", "Inter", -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+/* Dark theme (default) */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-app: #101014;
+  --bg-sidebar: #15151b;
+  --glass-rgb: 35, 35, 44;
+  --glass-elevated-rgb: 42, 42, 52;
+  --glass-border-rgb: 255, 255, 255;
+  --surface-elevated: #22222a;
+  --surface-sunken: #0c0c10;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #71717a;
+  --accent-tint: rgba(var(--inferno-red-rgb), 0.14);
+  --accent-tint-strong: rgba(var(--inferno-red-rgb), 0.22);
+  --hover-surface: rgba(255, 255, 255, 0.05);
+  --shadow-card: 0 18px 44px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.45);
+  --track-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Light theme */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-app: #f3f4f7;
+  --bg-sidebar: #ffffff;
+  --glass-rgb: 255, 255, 255;
+  --glass-elevated-rgb: 255, 255, 255;
+  --glass-border-rgb: 20, 20, 30;
+  --surface-elevated: #ffffff;
+  --surface-sunken: #e9ebf0;
+  --border-color: rgba(20, 20, 30, 0.09);
+  --border-strong: rgba(20, 20, 30, 0.15);
+  --text-primary: #18181b;
+  --text-secondary: #71717a;
+  --text-tertiary: #8b8b95;
+  --accent-tint: rgba(var(--inferno-red-rgb), 0.08);
+  --accent-tint-strong: rgba(var(--inferno-red-rgb), 0.14);
+  --hover-surface: rgba(20, 20, 30, 0.04);
+  --shadow-card: 0 16px 38px rgba(24, 24, 40, 0.08);
+  --shadow-float: 0 24px 60px rgba(24, 24, 40, 0.16);
+  --track-color: rgba(20, 20, 30, 0.1);
+}
+
+/* Derived glass backgrounds. min() keeps elevated surfaces readable at any opacity. */
+:root {
+  --glass-bg: rgba(var(--glass-rgb), var(--glass-opacity));
+  --glass-elevated-bg: rgba(
+    var(--glass-elevated-rgb),
+    min(0.97, calc(var(--glass-opacity) + 0.22))
+  );
+  --glass-sidebar-bg: rgba(
+    var(--glass-rgb),
+    min(0.92, calc(var(--glass-opacity) + 0.1))
+  );
+  --glass-border: rgba(var(--glass-border-rgb), var(--glass-border-opacity));
+}
+
+[data-density="compact"] {
+  --content-padding: 20px;
+  --card-padding: 14px;
+  --section-gap: 12px;
+}
+
+[data-density="compact"] .glass-card:not(.density-exempt) {
+  padding: var(--card-padding);
+}
