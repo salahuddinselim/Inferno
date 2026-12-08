@@ -2,11 +2,11 @@
 
 # 🔥 INFERNO — Protect Every Connection
 
-**A local-first network protection desktop app by [SabrWare](https://github.com/SabrWare).**
+**A local-first network protection desktop app by [SabrWare](https://github.com/salahuddinselim).**
 
 Tauri 2 · React 19 · strict TypeScript · Rust IPC bridge · Go Core Service · SQLite
 
-[![CI](https://github.com/SabrWare/INFERNO/actions/workflows/ci.yml/badge.svg)](https://github.com/SabrWare/INFERNO/actions/workflows/ci.yml)
+[![CI](https://github.com/salahuddinselim/Inferno/actions/workflows/ci.yml/badge.svg)](https://github.com/salahuddinselim/Inferno/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#platform-support)
 
@@ -60,7 +60,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
 ```
 
 ```bash
-git clone https://github.com/SabrWare/INFERNO.git
+git clone https://github.com/salahuddinselim/Inferno.git
 cd INFERNO
 npm install
 
