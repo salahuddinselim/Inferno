@@ -33,4 +33,31 @@ export const tauriBackend = {
   activity: (query: Record<string, unknown>) => invokeBackend<Record<string, unknown>>("get_activity", { query }),
   diagnostics: () => invokeBackend<Record<string, unknown>>("get_diagnostics"),
   networkInterfaces: () => invokeBackend<Record<string, unknown>>("get_network_interfaces"),
+  setCategoryEnabled: (id: string, enabled: boolean) =>
+    invokeBackend<Record<string, unknown>>("set_category_enabled", { id, enabled }),
+  createDomainRule: (rule: Record<string, unknown>) =>
+    invokeBackend<Record<string, unknown>>("create_domain_rule", { rule }),
+  deleteDomainRule: (id: string) =>
+    invokeBackend<Record<string, unknown>>("delete_domain_rule", { id }),
+  blocklistSources: () => invokeBackend<Record<string, unknown>>("get_blocklist_sources"),
+  updateBlocklists: () => invokeBackend<Record<string, unknown>>("update_blocklists"),
+  enableProtection: () => invokeBackend<Record<string, unknown>>("enable_protection"),
+  disableProtection: () => invokeBackend<Record<string, unknown>>("disable_protection"),
+  schedules: () => invokeBackend<Record<string, unknown>>("get_schedules"),
+  saveSchedule: (schedule: Record<string, unknown>) =>
+    invokeBackend<Record<string, unknown>>("save_schedule", { schedule }),
+  deleteSchedule: (id: string) =>
+    invokeBackend<Record<string, unknown>>("delete_schedule", { id }),
+  setScheduleEnabled: (id: string, enabled: boolean) =>
+    invokeBackend<Record<string, unknown>>("set_schedule_enabled", { id, enabled }),
+  updateState: () => invokeBackend<Record<string, unknown>>("get_update_state"),
+  securityConfig: () => invokeBackend<Record<string, unknown>>("get_security_config"),
+  updateSecurityConfig: (patch: Record<string, unknown>) =>
+    invokeBackend<Record<string, unknown>>("update_security_config", { patch }),
+  lanStatus: () => invokeBackend<Record<string, unknown>>("get_lan_status"),
+  setLANEnabled: (enabled: boolean) =>
+    invokeBackend<Record<string, unknown>>("set_lan_enabled", { enabled }),
+  routerGuidance: () => invokeBackend<Record<string, unknown>>("get_router_guidance"),
+  checkUpdate: () => invokeBackend<Record<string, unknown>>("plugin:updater|check"),
+  installUpdate: () => invokeBackend<Record<string, unknown>>("plugin:updater|install"),
 };

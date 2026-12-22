@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Globe2, Laptop, RefreshCw, ShieldCheck } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Globe2, Laptop, RefreshCw, ShieldCheck, HelpCircle, ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CardHeader, GlassCard } from "@/components/ui/GlassCard";
 import { FlameLogo } from "@/components/ui/FlameLogo";
@@ -12,7 +12,7 @@ import { services } from "@/services";
 import { savePreview } from "@/services/mock/storage";
 import { useAppStore } from "@/stores/useAppStore";
 import { cn, formatDateTime, formatRelative } from "@/utils";
-import type { ComponentStatus, ProtectionData, ProtectionMode } from "@/types";
+import type { ComponentStatus, ProtectionData, ProtectionMode, RouterInfo } from "@/types";
 
 export default function ProtectionPage() {
   const protectionQuery = useProtection();
@@ -21,9 +21,17 @@ export default function ProtectionPage() {
   const addToast = useAppStore((state) => state.addToast);
   const queryClient = useQueryClient();
 
+  const routerGuidanceQuery = useQuery({
+    queryKey: ["router-guidance"],
+    queryFn: services.protection.getRouterGuidance,
+    enabled: protectionQuery.data?.networkConfigured === true,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.protection });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+    void queryClient.invalidateQueries({ queryKey: ["router-guidance"] });
   };
 
   const toggleMutation = useMutation({
@@ -212,7 +220,7 @@ export default function ProtectionPage() {
                     <StatusBadge status="warning" label="Setup required" />
                   </div>
                   <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                    Configuring this network lets INFERNO filter traffic for every connected device. Setup here is simulated — nothing is sent to your router, and protection stays off until you enable it.
+                    Configuring this network lets INFERNO filter traffic for every connected device. Set up the LAN listener, then configure your router or devices to use it as DNS.
                   </p>
                   <div className="mt-4">
                     <PrimaryButton onClick={() => setupMutation.mutate()} loading={setupMutation.isPending}>
@@ -229,13 +237,43 @@ export default function ProtectionPage() {
                     />
                   </div>
                   <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                    Once enabled, all devices on this network use INFERNO&apos;s filter, including devices that cannot run the app. Routing is simulated in this preview.
+                    Once enabled, all devices on this network use INFERNO's filter, including devices that cannot run the app.
                   </p>
                   <div className="mt-4">
                     <SecondaryButton onClick={() => modeMutation.mutate("network")} loading={modeMutation.isPending && modeMutation.variables === "network"}>
                       {data.mode === "network" ? "Keep network mode" : "Use network mode"}
                     </SecondaryButton>
                   </div>
+                  
+                  {routerGuidanceQuery.data && (
+                    <div className="mt-6 p-4 rounded-[12px] bg-[rgba(var(--flame-orange-rgb),0.08)] border border-[rgba(var(--flame-orange-rgb),0.15)]">
+                      <div className="flex items-start gap-3">
+                        <HelpCircle className="h-5 w-5 text-[var(--flame-orange)] shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                          <h4 className="text-[12px] font-semibold text-[var(--text-primary)]">Router Configuration Guide</h4>
+                          <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{routerGuidanceQuery.data.instructions}</p>
+                          <div className="mt-3 space-y-2">
+                            {routerGuidanceQuery.data.commonRouters.map((router: RouterInfo) => (
+                              <details key={router.name} className="group">
+                                <summary className="flex items-center gap-2 cursor-pointer text-[11px] font-medium text-[var(--text-primary)] select-none">
+                                  <span>{router.name}</span>
+                                  <ExternalLink className="h-3.5 w-3.5 text-[var(--text-tertiary)] group-hover:text-[var(--flame-orange)] transition-colors" />
+                                </summary>
+                                <ul className="mt-2 ml-6 space-y-1 list-disc text-[11px] text-[var(--text-secondary)]">
+                                  {router.configSteps.map((step, i) => (
+                                    <li key={i}>{step}</li>
+                                  ))}
+                                </ul>
+                              </details>
+                            ))}
+                          </div>
+                          <p className="mt-3 text-[10px] text-[var(--text-tertiary)]">
+                            LAN listener addresses: {routerGuidanceQuery.data.lanAddresses.join(", ")}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </GlassCard>
@@ -243,7 +281,7 @@ export default function ProtectionPage() {
 
           <div className="grid grid-cols-[1.5fr_1fr] gap-3">
             <GlassCard>
-              <CardHeader title="Current network" subtitle="Detected in this preview" />
+              <CardHeader title="Current network" subtitle={data.source === "backend" ? "Backend data" : "Detected in preview"} />
               <div className="space-y-1.5">
                 {networkRows.map((row) => (
                   <div key={row.label} className="flex items-start justify-between gap-4 rounded-[10px] px-1 py-1">
@@ -266,7 +304,7 @@ export default function ProtectionPage() {
             <GlassCard>
               <CardHeader
                 title="Protection health"
-                subtitle="Preview checks only"
+                subtitle={data.source === "backend" ? "Backend health metrics" : "Preview checks only"}
                 action={
                   <GhostButton onClick={() => void protectionQuery.refetch()}>
                     <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -299,7 +337,9 @@ export default function ProtectionPage() {
           </div>
 
           <p className="pb-2 text-center text-[10px] text-[var(--text-tertiary)]">
-            INFERNO preview — protection modes and status are simulated local state. No network traffic is filtered.
+            {data.source === "backend"
+              ? "Backend data — protection state comes from the Core Service. Network traffic is filtered when enabled."
+              : "INFERNO preview — protection modes and status are simulated local state. No network traffic is filtered."}
           </p>
         </div>
       </div>

@@ -10,6 +10,7 @@ import (
 	"github.com/sabrware/inferno/services/core/internal/database"
 	"github.com/sabrware/inferno/services/core/internal/health"
 	"github.com/sabrware/inferno/services/core/internal/ipc"
+	"github.com/sabrware/inferno/services/core/internal/protection"
 	"github.com/sabrware/inferno/services/core/internal/repository"
 	"github.com/sabrware/inferno/services/core/internal/service"
 	"github.com/sabrware/inferno/services/core/internal/version"
@@ -18,14 +19,15 @@ import (
 // App owns the Core Service lifecycle. Network, DNS and IPC modules are attached
 // in later milestones; their startup and shutdown will be added here.
 type App struct {
-	cfg    config.Config
-	log    *slog.Logger
-	db     *database.DB
-	health *health.Registry
-	repos  *repository.Bundle
-	ipc    *ipc.DevAdapter
-	server *ipc.Server
-	events *ipc.EventQueue
+	cfg        config.Config
+	log        *slog.Logger
+	db         *database.DB
+	health     *health.Registry
+	repos      *repository.Bundle
+	ipc        *ipc.DevAdapter
+	server     *ipc.Server
+	events     *ipc.EventQueue
+	protection *protection.Service
 }
 
 func New(cfg config.Config, log *slog.Logger) *App {
@@ -70,13 +72,26 @@ func (a *App) Run(ctx context.Context) error {
 	a.health.Set("database", "SQLite open, migrated and verified", health.Healthy)
 	a.health.Set("service", version.UserAgent(), health.Healthy)
 
+	protectionService := protection.New(protection.Config{
+		ListenAddr: a.cfg.DNSListenAddr,
+		Upstreams:  a.cfg.DNSUpstreams,
+	}, a.db, a.repos, a.log)
+	if err := protectionService.Start(ctx); err != nil {
+		a.log.Warn("DNS protection engine unavailable", "error", err)
+		a.health.Set("dns", err.Error(), health.Critical)
+	} else {
+		a.protection = protectionService
+		a.health.Set("dns", "DNS filtering engine listening", health.Healthy)
+	}
+
 	registry := service.NewRegistry(service.Context{
 		Repos: a.repos,
 		DB:    a.db,
 		Health: func() []health.Component {
 			return a.health.Snapshot()
 		},
-		Uptime: func() time.Duration { return a.health.Uptime() },
+		Uptime:     func() time.Duration { return a.health.Uptime() },
+		Protection: a.protection,
 	})
 	server, err := ipc.NewServer(a.cfg.DataDir, registry, a.log)
 	if err != nil {
@@ -128,6 +143,22 @@ func (a *App) shutdown() error {
 		if err := a.server.Stop(); err != nil {
 			a.log.Warn("named pipe stop failed", "error", err)
 		}
+	}
+	if a.protection != nil {
+		if a.protection.Applied() {
+			// Never leave the machine pointed at a resolver that is about to
+			// stop. This also runs on service stop/uninstall.
+			protectionCtx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
+			if err := a.protection.Disable(protectionCtx); err != nil {
+				a.log.Warn("could not restore DNS settings during shutdown", "error", err)
+			}
+			cancel()
+		}
+		protectionCtx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
+		if err := a.protection.Stop(protectionCtx); err != nil {
+			a.log.Warn("protection stop failed", "error", err)
+		}
+		cancel()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
 	defer cancel()

@@ -116,6 +116,99 @@ fn get_network_interfaces(bridge: State<'_, BridgeState>) -> Result<Value, Bridg
 }
 
 #[tauri::command]
+fn set_category_enabled(
+    bridge: State<'_, BridgeState>,
+    id: String,
+    enabled: bool,
+) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "SetCategoryEnabled", json!({ "id": id, "enabled": enabled }))
+}
+
+#[tauri::command]
+fn create_domain_rule(bridge: State<'_, BridgeState>, rule: Value) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "CreateDomainRule", rule)
+}
+
+#[tauri::command]
+fn delete_domain_rule(bridge: State<'_, BridgeState>, id: String) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "DeleteDomainRule", json!({ "id": id }))
+}
+
+#[tauri::command]
+fn get_blocklist_sources(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "GetBlocklistSources", json!({}))
+}
+
+#[tauri::command]
+fn update_blocklists(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "UpdateBlocklists", json!({}))
+}
+
+#[tauri::command]
+fn enable_protection(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "EnableProtection", json!({}))
+}
+
+#[tauri::command]
+fn disable_protection(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "DisableProtection", json!({}))
+}
+
+#[tauri::command]
+fn get_schedules(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "GetSchedules", json!({}))
+}
+
+#[tauri::command]
+fn save_schedule(bridge: State<'_, BridgeState>, schedule: Value) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "SaveSchedule", schedule)
+}
+
+#[tauri::command]
+fn delete_schedule(bridge: State<'_, BridgeState>, id: String) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "DeleteSchedule", json!({ "id": id }))
+}
+
+#[tauri::command]
+fn set_schedule_enabled(
+    bridge: State<'_, BridgeState>,
+    id: String,
+    enabled: bool,
+) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "SetScheduleEnabled", json!({ "id": id, "enabled": enabled }))
+}
+
+#[tauri::command]
+fn get_update_state(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "GetUpdateState", json!({}))
+}
+
+#[tauri::command]
+fn get_security_config(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "GetSecurityConfig", json!({}))
+}
+
+#[tauri::command]
+fn update_security_config(bridge: State<'_, BridgeState>, patch: Value) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "UpdateSecurityConfig", patch)
+}
+
+#[tauri::command]
+fn get_lan_status(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "GetLANStatus", json!({}))
+}
+
+#[tauri::command]
+fn set_lan_enabled(bridge: State<'_, BridgeState>, enabled: bool) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "SetLANEnabled", json!({ "enabled": enabled }))
+}
+
+#[tauri::command]
+fn get_router_guidance(bridge: State<'_, BridgeState>) -> Result<Value, BridgeError> {
+    call_value(bridge.inner(), "GetRouterGuidance", json!({}))
+}
+
+#[tauri::command]
 fn backend_events() -> Vec<String> {
     vec![
         "ServiceStatusChanged".to_string(),
@@ -230,6 +323,7 @@ fn default_data_dir() -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_minimizable(true);
@@ -255,6 +349,23 @@ pub fn run() {
             get_activity,
             get_diagnostics,
             get_network_interfaces,
+            set_category_enabled,
+            create_domain_rule,
+            delete_domain_rule,
+            get_blocklist_sources,
+            update_blocklists,
+            enable_protection,
+            disable_protection,
+            get_schedules,
+            save_schedule,
+            delete_schedule,
+            set_schedule_enabled,
+            get_update_state,
+            get_security_config,
+            update_security_config,
+            get_lan_status,
+            set_lan_enabled,
+            get_router_guidance,
             backend_events,
             minimize_window,
             close_window
@@ -275,6 +386,68 @@ mod integration_tests {
         let data = bridge.call("GetSystemStatus", json!({})).expect("bridge call failed");
         assert_eq!(data.get("company").and_then(|v| v.as_str()), Some("SabrWare"));
         assert_eq!(bridge.status().state, "connected");
+    }
+
+    #[test]
+    #[ignore = "requires a running INFERNO Core Service and INFERNO_DATA_DIR"]
+    fn bridge_rule_commands() {
+        let bridge = IpcBridge::new();
+        let created = bridge
+            .call(
+                "CreateDomainRule",
+                json!({"domain":"integration-test.example","action":"block","category":"Custom","note":"integration","enabled":true}),
+            )
+            .expect("CreateDomainRule failed");
+        let rules = created.get("rules").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let rule = rules
+            .iter()
+            .find(|r| r.get("domain").and_then(|v| v.as_str()) == Some("integration-test.example"))
+            .expect("created rule missing from response")
+            .clone();
+        let id = rule.get("id").and_then(|v| v.as_str()).expect("rule id").to_string();
+
+        let categories = bridge
+            .call("SetCategoryEnabled", json!({"id":"ads","enabled":true}))
+            .expect("SetCategoryEnabled failed");
+        assert!(categories.get("categories").is_some());
+
+        let sources = bridge.call("GetBlocklistSources", json!({})).expect("GetBlocklistSources failed");
+        assert!(sources.get("sources").is_some());
+
+        let _ = bridge.call("UpdateBlocklists", json!({})).expect("UpdateBlocklists failed");
+        bridge.call("DeleteDomainRule", json!({"id": id})).expect("DeleteDomainRule failed");
+    }
+
+    #[test]
+    #[ignore = "requires a running INFERNO Core Service and INFERNO_DATA_DIR"]
+    fn bridge_schedule_and_update_commands() {
+        let bridge = IpcBridge::new();
+        let created = bridge
+            .call(
+                "SaveSchedule",
+                json!({"name":"integration","days":[1,2],"startTime":"22:00","endTime":"06:00","categories":["ads"],"devices":[],"enabled":true}),
+            )
+            .expect("SaveSchedule failed");
+        let schedules = created.get("schedules").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let schedule = schedules
+            .iter()
+            .find(|s| s.get("name").and_then(|v| v.as_str()) == Some("integration"))
+            .expect("created schedule missing from response")
+            .clone();
+        let id = schedule.get("id").and_then(|v| v.as_str()).expect("schedule id").to_string();
+
+        let updated = bridge
+            .call("SetScheduleEnabled", json!({"id": id, "enabled": false}))
+            .expect("SetScheduleEnabled failed");
+        assert!(updated.get("schedules").is_some());
+
+        let state = bridge.call("GetUpdateState", json!({})).expect("GetUpdateState failed");
+        assert!(state.get("applicationVersion").is_some());
+
+        let security = bridge.call("GetSecurityConfig", json!({})).expect("GetSecurityConfig failed");
+        assert!(security.get("strictMode").is_some());
+
+        bridge.call("DeleteSchedule", json!({"id": id})).expect("DeleteSchedule failed");
     }
 
     #[test]

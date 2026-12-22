@@ -31,13 +31,14 @@ SabrWare / INFERNO. The system runs as two processes with least privilege.
 | `app` | Lifecycle, ordered startup/shutdown | Implemented M1 (foundation) |
 | `api` | Versioned request/response contracts and validation | Implemented M2 |
 | `ipc` | Named pipe server, ACL, challenge auth, framing, event queue | Implemented M2 |
-| `service` | Command registry with ten SQLite-backed handlers | Implemented M2 |
-| `dns` | Resolver, cache, UDP/TCP, upstream | Planned M3 |
-| `policy` | Decision pipeline and precedence | Planned M3/4 |
-| `filtering` | Categories, rule matching, IDNA | Planned M4 |
-| `blocklists` | Sources, validation, atomic index swap | Planned M4 |
+| `protection` | Wires DNS, policy, blocklists and the database event sink into the service lifecycle | Implemented M3/M4 |
+| `service` | Command registry with SQLite-backed handlers | Implemented M2 |
+| `dns` | Resolver, cache, UDP/TCP, upstream | Implemented M3 |
+| `policy` | Decision pipeline and precedence | Implemented M4 |
+| `filtering` | Categories, rule matching, IDNA | Implemented M4 |
+| `blocklists` | Sources, validation, atomic index swap | Implemented M4 |
 | `devices` | Discovery, identity, policies | Planned M9 |
-| `network` | Adapter discovery, DNS snapshot/apply/restore | Planned M5 |
+| `network` | Adapter discovery, DNS snapshot/apply/restore | Implemented M5 (Windows apply pending elevated verification) |
 | `firewall` | Authorized bypass mitigation rules | Planned M8 |
 | `scheduler` | Weekly schedules, DST/midnight handling | Planned M9 |
 | `updater` | Verified blocklist/application updates | Planned M4/9 |

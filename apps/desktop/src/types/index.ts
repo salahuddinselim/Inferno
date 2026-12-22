@@ -93,6 +93,18 @@ export interface NetworkInfo {
   vpnOrProxy: "detected" | "not-detected" | "unknown";
 }
 
+export interface RouterInfo {
+  name: string;
+  configSteps: string[];
+}
+
+export interface RouterGuidanceData {
+  lanAddresses: string[];
+  instructions: string;
+  commonRouters: RouterInfo[];
+  source: "preview" | "backend";
+}
+
 export interface ProtectionData {
   isDemo?: boolean;
   source: "preview" | "backend";
@@ -151,6 +163,49 @@ export interface Paginated<T> {
   total: number;
   page: number;
   pageSize: number;
+  source: "preview" | "backend";
+}
+
+export interface DevicesResponse {
+  devices: Device[];
+  source: "preview" | "backend";
+}
+
+export interface CategoriesResponse {
+  categories: FilterCategory[];
+  source: "preview" | "backend";
+}
+
+export interface RulesResponse {
+  rules: CustomRule[];
+  source: "preview" | "backend";
+}
+
+export interface SchedulesResponse {
+  schedules: Schedule[];
+  source: "preview" | "backend";
+}
+
+export interface SecurityConfigResponse {
+  dnsBypassProtection: boolean;
+  ipv6Protection: boolean;
+  strictMode: boolean;
+  tamperAlerts: boolean;
+  dohDetection: "healthy" | "warning" | "critical" | "unknown";
+  vpnDetection: "healthy" | "warning" | "critical" | "unknown";
+  ipv6DNSDetected: boolean;
+  recommendations: SecurityRecommendation[];
+  source: "preview" | "backend";
+}
+
+export interface UpdatesResponse {
+  currentVersion: string;
+  appUpdate: "up-to-date" | "available" | "checking" | "error" | "not-configured";
+  blocklistUpdate: "up-to-date" | "available" | "updating" | "error";
+  lastUpdate: string;
+  nextScheduledUpdate: string;
+  history: UpdateRecord[];
+  source: "preview" | "backend";
 }
 
 export type FilterCategoryId =
@@ -225,7 +280,7 @@ export interface SecurityRecommendation {
 
 export interface UpdateState {
   currentVersion: string;
-  appUpdate: "up-to-date" | "available" | "checking" | "error";
+  appUpdate: "up-to-date" | "available" | "checking" | "error" | "not-configured";
   blocklistUpdate: "up-to-date" | "available" | "updating" | "error";
   lastUpdate: string;
   nextScheduledUpdate: string;

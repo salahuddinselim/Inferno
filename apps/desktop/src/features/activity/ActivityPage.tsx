@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Eye, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useDevices } from "@/hooks/useAppData";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { IconButton, SecondaryButton } from "@/components/ui/Button";
 import { DataTable, type DataColumn } from "@/components/ui/DataTable";
@@ -28,16 +29,6 @@ const categoryOptions: DropdownOption[] = [
   { value: "Trackers", label: "Trackers" },
 ];
 
-const deviceOptions: DropdownOption[] = [
-  { value: "all", label: "All devices" },
-  { value: "MacBook Pro", label: "MacBook Pro" },
-  { value: "Work Desktop", label: "Work Desktop" },
-  { value: "Living Room TV", label: "Living Room TV" },
-  { value: "iPhone 16", label: "iPhone 16" },
-  { value: "iPad Air", label: "iPad Air" },
-  { value: "Smart Home Hub", label: "Smart Home Hub" },
-];
-
 const decisionOptions: DropdownOption[] = [
   { value: "all", label: "All decisions" },
   { value: "allowed", label: "Allowed" },
@@ -58,6 +49,13 @@ export default function ActivityPage() {
   const [decision, setDecision] = useState<ActivityQuery["decision"]>("all");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ActivityRecord | null>(null);
+
+  const devices = useDevices();
+  
+  const deviceOptions = useMemo<DropdownOption[]>(() => [
+    { value: "all", label: "All devices" },
+    ...(devices.data ?? []).map((d) => ({ value: d.id, label: d.name })),
+  ], [devices.data]);
 
   const query = useMemo<ActivityQuery>(
     () => ({ search, category, device, date, decision, page, pageSize: PAGE_SIZE }),
@@ -140,7 +138,7 @@ export default function ActivityPage() {
         subtitle="Recent DNS decisions"
         actions={
           <span className="rounded-full border border-[var(--border-color)] bg-[var(--hover-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-            Demo data
+            {activity.data?.source === "backend" ? "Backend data" : "Demo data"}
           </span>
         }
       />
@@ -208,7 +206,9 @@ export default function ActivityPage() {
           </div>
 
           <p className="pb-2 text-center text-[10px] text-[var(--text-tertiary)]">
-            INFERNO preview — activity is simulated local data. Full URLs and page contents are never shown.
+            {activity.data?.source === "backend"
+              ? "Backend data — DNS decisions from Core Service events. Full URLs and page contents are never shown."
+              : "INFERNO preview — activity is simulated local data. Full URLs and page contents are never shown."}
           </p>
         </div>
       </div>

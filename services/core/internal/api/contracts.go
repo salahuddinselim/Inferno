@@ -7,32 +7,53 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/sabrware/inferno/services/core/internal/apperror"
 )
 
 const (
-	APIVersion     = "1"
-	Protocol       = "inferno/ipc"
-	MaxFrameSize   = 1 << 20
-	MaxIDLength    = 64
-	MaxSearchLen   = 200
-	AuthMACLength  = 64
-	NonceLength    = 32
+	APIVersion    = "1"
+	Protocol      = "inferno/ipc"
+	MaxFrameSize  = 1 << 20
+	MaxIDLength   = 64
+	MaxSearchLen  = 200
+	AuthMACLength = 64
+	NonceLength   = 32
 )
 
 const (
-	GetSystemStatus     = "GetSystemStatus"
-	GetDashboardStats   = "GetDashboardStats"
-	GetProtectionStatus = "GetProtectionStatus"
-	GetSettings         = "GetSettings"
-	UpdateSettings      = "UpdateSettings"
-	GetDevices          = "GetDevices"
-	GetFilteringRules   = "GetFilteringRules"
-	GetActivity         = "GetActivity"
-	GetDiagnostics      = "GetDiagnostics"
+	GetSystemStatus      = "GetSystemStatus"
+	GetDashboardStats    = "GetDashboardStats"
+	GetProtectionStatus  = "GetProtectionStatus"
+	GetSettings          = "GetSettings"
+	UpdateSettings       = "UpdateSettings"
+	GetDevices           = "GetDevices"
+	GetFilteringRules    = "GetFilteringRules"
+	GetActivity          = "GetActivity"
+	GetDiagnostics       = "GetDiagnostics"
 	GetNetworkInterfaces = "GetNetworkInterfaces"
+
+	SetCategoryEnabled     = "SetCategoryEnabled"
+	CreateDomainRule       = "CreateDomainRule"
+	DeleteDomainRule       = "DeleteDomainRule"
+	GetBlocklistSources    = "GetBlocklistSources"
+	UpdateBlocklists       = "UpdateBlocklists"
+	EnableProtection       = "EnableProtection"
+	DisableProtection      = "DisableProtection"
+	ConfigureLocalDNS      = "ConfigureLocalDNS"
+	RestoreNetworkSettings = "RestoreNetworkSettings"
+	GetSchedules           = "GetSchedules"
+	SaveSchedule           = "SaveSchedule"
+	DeleteSchedule         = "DeleteSchedule"
+	SetScheduleEnabled     = "SetScheduleEnabled"
+	GetUpdateState         = "GetUpdateState"
+	GetSecurityConfig      = "GetSecurityConfig"
+	UpdateSecurityConfig   = "UpdateSecurityConfig"
+	GetLANStatus           = "GetLANStatus"
+	SetLANEnabled          = "SetLANEnabled"
+	GetRouterGuidance      = "GetRouterGuidance"
 )
 
 var commands = map[string]struct{}{
@@ -40,13 +61,15 @@ var commands = map[string]struct{}{
 	GetSettings: {}, UpdateSettings: {}, GetDevices: {},
 	GetFilteringRules: {}, GetActivity: {}, GetDiagnostics: {},
 	GetNetworkInterfaces: {},
+	SetCategoryEnabled:   {}, CreateDomainRule: {}, DeleteDomainRule: {},
+	GetBlocklistSources: {}, UpdateBlocklists: {},
+	EnableProtection: {}, DisableProtection: {}, ConfigureLocalDNS: {}, RestoreNetworkSettings: {},
+	GetSchedules: {}, SaveSchedule: {}, DeleteSchedule: {}, SetScheduleEnabled: {}, GetUpdateState: {},
+	GetSecurityConfig: {}, UpdateSecurityConfig: {},
+	GetLANStatus: {}, SetLANEnabled: {}, GetRouterGuidance: {},
 }
 
-var unsupportedCommands = map[string]bool{
-	"EnableProtection": true, "DisableProtection": true,
-	"ConfigureLocalDNS": true, "RestoreNetworkSettings": true,
-	"UpdateBlocklists": true, "CreateDomainRule": true, "DeleteDomainRule": true,
-}
+var unsupportedCommands = map[string]bool{}
 
 func IsKnownCommand(name string) bool {
 	_, ok := commands[name]
@@ -246,11 +269,15 @@ type SystemStatusData struct {
 }
 
 type DashboardStatsData struct {
-	TotalDNSRequests int64  `json:"totalDnsRequests"`
-	BlockedRequests  int64  `json:"blockedRequests"`
-	ThreatsBlocked   int64  `json:"threatsBlocked"`
-	ConnectedDevices int64  `json:"connectedDevices"`
-	Source           string `json:"source"`
+	TotalDNSRequests int64           `json:"totalDnsRequests"`
+	BlockedRequests  int64           `json:"blockedRequests"`
+	ThreatsBlocked   int64           `json:"threatsBlocked"`
+	ConnectedDevices int64           `json:"connectedDevices"`
+	Source           string          `json:"source"`
+	Activity1h       []ActivityPoint `json:"activity1h"`
+	Activity24h      []ActivityPoint `json:"activity24h"`
+	Activity7d       []ActivityPoint `json:"activity7d"`
+	RecentBlocked    []ActivityItem  `json:"recentBlocked"`
 }
 
 type ProtectionStatusData struct {
@@ -268,20 +295,20 @@ type SettingsData struct {
 }
 
 type DeviceData struct {
-	ID                 string   `json:"id"`
-	Name               string   `json:"name"`
-	IPAddress          string   `json:"ipAddress"`
-	MACAddress         string   `json:"macAddress,omitempty"`
-	Connection         string   `json:"connection"`
-	Status             string   `json:"status"`
-	Policy             string   `json:"policy"`
-	LastSeen           string   `json:"lastSeen"`
-	AllowedCategories  []string `json:"allowedCategories"`
-	BlockedCategories  []string `json:"blockedCategories"`
-	CustomRules        int      `json:"customRules"`
-	Requests24h        int64    `json:"requests24h"`
-	Blocked24h         int64    `json:"blocked24h"`
-	Discovery          string   `json:"discovery"`
+	ID                string   `json:"id"`
+	Name              string   `json:"name"`
+	IPAddress         string   `json:"ipAddress"`
+	MACAddress        string   `json:"macAddress,omitempty"`
+	Connection        string   `json:"connection"`
+	Status            string   `json:"status"`
+	Policy            string   `json:"policy"`
+	LastSeen          string   `json:"lastSeen"`
+	AllowedCategories []string `json:"allowedCategories"`
+	BlockedCategories []string `json:"blockedCategories"`
+	CustomRules       int      `json:"customRules"`
+	Requests24h       int64    `json:"requests24h"`
+	Blocked24h        int64    `json:"blocked24h"`
+	Discovery         string   `json:"discovery"`
 }
 
 type DevicesData struct {
@@ -352,4 +379,235 @@ type NetworkInterfaceData struct {
 type NetworkInterfacesData struct {
 	Interfaces []NetworkInterfaceData `json:"interfaces"`
 	Source     string                 `json:"source"`
+}
+
+type SetCategoryEnabledRequest struct {
+	ID      string `json:"id"`
+	Enabled bool   `json:"enabled"`
+}
+
+func (r SetCategoryEnabledRequest) Validate() error {
+	if r.ID == "" || len(r.ID) > MaxIDLength {
+		return apperror.New(apperror.InvalidRequest, "category id is required")
+	}
+	return nil
+}
+
+type CreateDomainRuleRequest struct {
+	Domain   string `json:"domain"`
+	Action   string `json:"action"`
+	Category string `json:"category"`
+	Note     string `json:"note"`
+	Enabled  bool   `json:"enabled"`
+}
+
+func (r CreateDomainRuleRequest) Validate() error {
+	if r.Domain == "" || len(r.Domain) > 253 {
+		return apperror.New(apperror.InvalidRequest, "domain is required")
+	}
+	if r.Action != "block" && r.Action != "allow" {
+		return apperror.New(apperror.InvalidRequest, "action must be block or allow")
+	}
+	if len(r.Category) > MaxIDLength {
+		return apperror.New(apperror.InvalidRequest, "category too long")
+	}
+	if len(r.Note) > MaxSearchLen {
+		return apperror.New(apperror.InvalidRequest, "note too long")
+	}
+	return nil
+}
+
+type DeleteDomainRuleRequest struct {
+	ID string `json:"id"`
+}
+
+func (r DeleteDomainRuleRequest) Validate() error {
+	if r.ID == "" || len(r.ID) > MaxIDLength {
+		return apperror.New(apperror.InvalidRequest, "rule id is required")
+	}
+	return nil
+}
+
+type BlocklistSourceData struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	URL         string `json:"url"`
+	Category    string `json:"category"`
+	Enabled     bool   `json:"enabled"`
+	DomainCount int    `json:"domainCount"`
+	Status      string `json:"status"`
+	LastUpdate  string `json:"lastUpdate"`
+	LastError   string `json:"lastError"`
+}
+
+type BlocklistSourcesData struct {
+	Sources []BlocklistSourceData `json:"sources"`
+	Source  string                `json:"source"`
+}
+
+type UpdateBlocklistsData struct {
+	Started bool   `json:"started"`
+	Source  string `json:"source"`
+}
+
+type ScheduleData struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Days       []int    `json:"days"`
+	StartTime  string   `json:"startTime"`
+	EndTime    string   `json:"endTime"`
+	Categories []string `json:"categories"`
+	Devices    []string `json:"devices"`
+	Enabled    bool     `json:"enabled"`
+	CreatedAt  string   `json:"createdAt"`
+}
+
+type SchedulesData struct {
+	Schedules []ScheduleData `json:"schedules"`
+	Source    string         `json:"source"`
+}
+
+type SaveScheduleRequest struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Days       []int    `json:"days"`
+	StartTime  string   `json:"startTime"`
+	EndTime    string   `json:"endTime"`
+	Categories []string `json:"categories"`
+	Devices    []string `json:"devices"`
+	Enabled    bool     `json:"enabled"`
+}
+
+func (r SaveScheduleRequest) Validate() error {
+	if r.Name == "" || len(r.Name) > 100 {
+		return apperror.New(apperror.InvalidRequest, "name is required")
+	}
+	if len(r.Days) == 0 {
+		return apperror.New(apperror.InvalidRequest, "at least one day is required")
+	}
+	for _, day := range r.Days {
+		if day < 0 || day > 6 {
+			return apperror.New(apperror.InvalidRequest, "days must be 0 (Sunday) to 6 (Saturday)")
+		}
+	}
+	if len(r.StartTime) != 5 || len(r.EndTime) != 5 {
+		return apperror.New(apperror.InvalidRequest, "times must use HH:MM")
+	}
+	if !validClock(r.StartTime) || !validClock(r.EndTime) {
+		return apperror.New(apperror.InvalidRequest, "times must use HH:MM")
+	}
+	if r.StartTime == r.EndTime {
+		return apperror.New(apperror.InvalidRequest, "start and end must differ")
+	}
+	if len(r.Categories) > 32 || len(r.Devices) > 64 {
+		return apperror.New(apperror.InvalidRequest, "too many categories or devices")
+	}
+	return nil
+}
+
+func validClock(value string) bool {
+	if len(value) != 5 || value[2] != ':' {
+		return false
+	}
+	hour, err := strconv.Atoi(value[:2])
+	if err != nil || hour > 23 {
+		return false
+	}
+	minute, err := strconv.Atoi(value[3:])
+	return err == nil && minute <= 59
+}
+
+type DeleteScheduleRequest struct {
+	ID string `json:"id"`
+}
+
+func (r DeleteScheduleRequest) Validate() error {
+	if r.ID == "" || len(r.ID) > MaxIDLength {
+		return apperror.New(apperror.InvalidRequest, "schedule id is required")
+	}
+	return nil
+}
+
+type SetScheduleEnabledRequest struct {
+	ID      string `json:"id"`
+	Enabled bool   `json:"enabled"`
+}
+
+func (r SetScheduleEnabledRequest) Validate() error {
+	return DeleteScheduleRequest{ID: r.ID}.Validate()
+}
+
+type UpdateHistoryEntry struct {
+	Component string `json:"component"`
+	Version   string `json:"version"`
+	Timestamp string `json:"timestamp"`
+	Status    string `json:"status"`
+	Detail    string `json:"detail"`
+}
+
+type UpdateStateData struct {
+	ApplicationVersion  string               `json:"applicationVersion"`
+	ApplicationUpdate   string               `json:"applicationUpdate"`
+	BlocklistDomains    int                  `json:"blocklistDomains"`
+	BlocklistSources    int                  `json:"blocklistSources"`
+	BlocklistLastUpdate string               `json:"blocklistLastUpdate"`
+	Updating            bool                 `json:"updating"`
+	History             []UpdateHistoryEntry `json:"history"`
+	Source              string               `json:"source"`
+}
+
+type ActivityPoint struct {
+	Bucket  string `json:"bucket"`
+	Allowed int64  `json:"allowed"`
+	Blocked int64  `json:"blocked"`
+}
+
+type SecurityRecommendationData struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Severity    string `json:"severity"`
+	ActionLabel string `json:"actionLabel"`
+}
+
+type SecurityConfigData struct {
+	DNSBypassProtection bool                         `json:"dnsBypassProtection"`
+	IPv6Protection      bool                         `json:"ipv6Protection"`
+	StrictMode          bool                         `json:"strictMode"`
+	TamperAlerts        bool                         `json:"tamperAlerts"`
+	DoHDetection        string                       `json:"dohDetection"`
+	VPNDetection        string                       `json:"vpnDetection"`
+	IPv6DNSDetected     bool                         `json:"ipv6DnsDetected"`
+	Recommendations     []SecurityRecommendationData `json:"recommendations"`
+	Source              string                       `json:"source"`
+}
+
+type UpdateSecurityConfigRequest struct {
+	DNSBypassProtection *bool `json:"dnsBypassProtection"`
+	IPv6Protection      *bool `json:"ipv6Protection"`
+	StrictMode          *bool `json:"strictMode"`
+	TamperAlerts        *bool `json:"tamperAlerts"`
+}
+
+type LANStatusData struct {
+	Enabled   bool     `json:"enabled"`
+	Address   string   `json:"address"`   // Primary address (backward compatibility)
+	Addresses []string `json:"addresses"` // All LAN listener addresses
+	Source    string   `json:"source"`
+}
+
+type SetLANEnabledRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+type RouterGuidanceData struct {
+	LANAddresses   []string `json:"lanAddresses"`
+	Instructions   string   `json:"instructions"`
+	CommonRouters  []RouterInfo `json:"commonRouters"`
+	Source         string   `json:"source"`
+}
+
+type RouterInfo struct {
+	Name        string `json:"name"`
+	ConfigSteps []string `json:"configSteps"`
 }

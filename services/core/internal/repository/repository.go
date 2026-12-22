@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -89,6 +90,52 @@ type Category struct {
 
 type Categories interface {
 	List(ctx context.Context) ([]Category, error)
+	SetEnabled(ctx context.Context, id string, enabled bool) error
+}
+
+// BlocklistSource mirrors one row of blocklist_sources.
+type BlocklistSource struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	URL         string `json:"url"`
+	Category    string `json:"category"`
+	Enabled     bool   `json:"enabled"`
+	License     string `json:"license"`
+	Attribution string `json:"attribution"`
+	Version     string `json:"version"`
+	Checksum    string `json:"checksum"`
+	DomainCount int    `json:"domainCount"`
+	Status      string `json:"status"`
+	LastUpdate  string `json:"lastUpdate"`
+	LastError   string `json:"lastError"`
+}
+
+type Sources interface {
+	List(ctx context.Context) ([]BlocklistSource, error)
+	UpdateStatus(ctx context.Context, source BlocklistSource) error
+}
+
+// Schedule mirrors one row of the schedules table. Days use JavaScript's
+// convention: 0 = Sunday … 6 = Saturday.
+type Schedule struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Days       []int    `json:"days"`
+	StartTime  string   `json:"startTime"`
+	EndTime    string   `json:"endTime"`
+	Categories []string `json:"categories"`
+	Devices    []string `json:"devices"`
+	Enabled    bool     `json:"enabled"`
+	CreatedAt  string   `json:"createdAt"`
+	UpdatedAt  string   `json:"updatedAt"`
+}
+
+type Schedules interface {
+	List(ctx context.Context) ([]Schedule, error)
+	Save(ctx context.Context, schedule Schedule) error
+	Delete(ctx context.Context, id string) error
+	SetEnabled(ctx context.Context, id string, enabled bool) error
 }
 
 type ActivityFilter struct {
@@ -122,6 +169,8 @@ type Bundle struct {
 	Rules      Rules
 	Events     Events
 	Categories Categories
+	Sources    Sources
+	Schedules  Schedules
 }
 
 func New(db *database.DB) *Bundle {
@@ -132,6 +181,8 @@ func New(db *database.DB) *Bundle {
 		Rules:      &rulesRepo{db: sqlDB},
 		Events:     &eventsRepo{db: sqlDB},
 		Categories: &categoriesRepo{db: sqlDB},
+		Sources:    &sourcesRepo{db: sqlDB},
+		Schedules:  &schedulesRepo{db: sqlDB},
 	}
 }
 
@@ -387,4 +438,172 @@ func nullable(value string) any {
 	return value
 }
 
+func (r *categoriesRepo) SetEnabled(ctx context.Context, id string, enabled bool) error {
+	value := 0
+	if enabled {
+		value = 1
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE categories SET enabled = ?, last_updated = ? WHERE id = ?`,
+		value, time.Now().UTC().Format(time.RFC3339), id)
+	if err != nil {
+		return apperror.Wrap(apperror.InternalError, "update category", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return apperror.New(apperror.InvalidRequest, "category not found")
+	}
+	return nil
+}
 
+type sourcesRepo struct{ db *sql.DB }
+
+func (r *sourcesRepo) List(ctx context.Context) ([]BlocklistSource, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id,name,description,url,category,enabled,license,attribution,version,checksum,domain_count,status,COALESCE(last_update,''),last_error FROM blocklist_sources ORDER BY category, name`)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.InternalError, "list blocklist sources", err)
+	}
+	defer rows.Close()
+	var out []BlocklistSource
+	for rows.Next() {
+		var source BlocklistSource
+		var enabled int
+		if err := rows.Scan(&source.ID, &source.Name, &source.Description, &source.URL, &source.Category,
+			&enabled, &source.License, &source.Attribution, &source.Version, &source.Checksum,
+			&source.DomainCount, &source.Status, &source.LastUpdate, &source.LastError); err != nil {
+			return nil, apperror.Wrap(apperror.InternalError, "scan blocklist source", err)
+		}
+		source.Enabled = enabled == 1
+		out = append(out, source)
+	}
+	return out, rows.Err()
+}
+
+func (r *sourcesRepo) UpdateStatus(ctx context.Context, source BlocklistSource) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE blocklist_sources SET version = ?, checksum = ?, domain_count = ?, status = ?, last_update = ?, last_error = ? WHERE id = ?`,
+		source.Version, source.Checksum, source.DomainCount, source.Status, nullable(source.LastUpdate), source.LastError, source.ID)
+	if err != nil {
+		return apperror.Wrap(apperror.InternalError, "update blocklist source", err)
+	}
+	return nil
+}
+
+type schedulesRepo struct{ db *sql.DB }
+
+func encodeStrings(values []string) string {
+	if values == nil {
+		values = []string{}
+	}
+	encoded, err := json.Marshal(values)
+	if err != nil {
+		return "[]"
+	}
+	return string(encoded)
+}
+
+func encodeDays(days []int) string {
+	if days == nil {
+		days = []int{}
+	}
+	encoded, err := json.Marshal(days)
+	if err != nil {
+		return "[]"
+	}
+	return string(encoded)
+}
+
+func decodeStrings(raw string) []string {
+	out := []string{}
+	_ = json.Unmarshal([]byte(raw), &out)
+	if out == nil {
+		out = []string{}
+	}
+	return out
+}
+
+func decodeDays(raw string) []int {
+	out := []int{}
+	_ = json.Unmarshal([]byte(raw), &out)
+	if out == nil {
+		out = []int{}
+	}
+	return out
+}
+
+func (r *schedulesRepo) List(ctx context.Context) ([]Schedule, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id,name,days,start_time,end_time,categories,devices,enabled,created_at,updated_at FROM schedules ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, apperror.Wrap(apperror.InternalError, "list schedules", err)
+	}
+	defer rows.Close()
+	var out []Schedule
+	for rows.Next() {
+		var schedule Schedule
+		var days, categories, devices string
+		var enabled int
+		if err := rows.Scan(&schedule.ID, &schedule.Name, &days, &schedule.StartTime, &schedule.EndTime,
+			&categories, &devices, &enabled, &schedule.CreatedAt, &schedule.UpdatedAt); err != nil {
+			return nil, apperror.Wrap(apperror.InternalError, "scan schedule", err)
+		}
+		schedule.Days = decodeDays(days)
+		schedule.Categories = decodeStrings(categories)
+		schedule.Devices = decodeStrings(devices)
+		schedule.Enabled = enabled == 1
+		out = append(out, schedule)
+	}
+	return out, rows.Err()
+}
+
+func (r *schedulesRepo) Save(ctx context.Context, schedule Schedule) error {
+	enabled := 0
+	if schedule.Enabled {
+		enabled = 1
+	}
+	_, err := r.db.ExecContext(ctx, `INSERT INTO schedules(id,name,days,start_time,end_time,categories,devices,enabled,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(id) DO UPDATE SET name=excluded.name, days=excluded.days, start_time=excluded.start_time, end_time=excluded.end_time,
+		categories=excluded.categories, devices=excluded.devices, enabled=excluded.enabled, updated_at=excluded.updated_at`,
+		schedule.ID, schedule.Name, encodeDays(schedule.Days), schedule.StartTime, schedule.EndTime,
+		encodeStrings(schedule.Categories), encodeStrings(schedule.Devices), enabled, schedule.CreatedAt, schedule.UpdatedAt)
+	if err != nil {
+		return apperror.Wrap(apperror.InternalError, "save schedule", err)
+	}
+	return nil
+}
+
+func (r *schedulesRepo) Delete(ctx context.Context, id string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM schedules WHERE id = ?`, id)
+	if err != nil {
+		return apperror.Wrap(apperror.InternalError, "delete schedule", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return apperror.New(apperror.InvalidRequest, "schedule not found")
+	}
+	return nil
+}
+
+func (r *schedulesRepo) SetEnabled(ctx context.Context, id string, enabled bool) error {
+	value := 0
+	if enabled {
+		value = 1
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE schedules SET enabled = ?, updated_at = ? WHERE id = ?`,
+		value, time.Now().UTC().Format(time.RFC3339), id)
+	if err != nil {
+		return apperror.Wrap(apperror.InternalError, "update schedule", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return apperror.New(apperror.InvalidRequest, "schedule not found")
+	}
+	return nil
+}

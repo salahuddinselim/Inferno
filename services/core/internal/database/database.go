@@ -225,6 +225,37 @@ func (d *DB) SeedDefaults(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO settings(key,value,updated_at) VALUES(?,?,?)`, "app.settings", DefaultSettingsJSON, now); err != nil {
 		return err
 	}
+	// Default blocklist feeds. Status stays "never-updated" until the Core
+	// Service fetches them.
+	sources := []struct {
+		id, name, description, url, category, license, attribution string
+		enabled                                                    int
+	}{
+		{
+			"ads-peter-lowe", "Peter Lowe's ad and tracking server list",
+			"Ad and tracking servers.",
+			"https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext",
+			"ads", "Free use with attribution", "Peter Lowe (pgl.yoyo.org)", 1,
+		},
+		{
+			"malware-urlhaus", "URLhaus malicious hostfile",
+			"Domains seen hosting malware by abuse.ch.",
+			"https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts-online.txt",
+			"malware", "CC0 / MIT", "abuse.ch URLhaus via malware-filter", 1,
+		},
+		{
+			"phishing-army", "Phishing Army blocklist",
+			"Active phishing domains.",
+			"https://phishing.army/download/phishing_army_blocklist_extended.txt",
+			"phishing", "CC BY-NC 4.0", "Phishing Army", 1,
+		},
+	}
+	for _, source := range sources {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO blocklist_sources(id,name,description,url,category,enabled,license,attribution,status) VALUES(?,?,?,?,?,?,?,?,?)`,
+			source.id, source.name, source.description, source.url, source.category, source.enabled, source.license, source.attribution, "never-updated"); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 

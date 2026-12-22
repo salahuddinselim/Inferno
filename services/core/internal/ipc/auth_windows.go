@@ -13,9 +13,16 @@ import (
 
 	"github.com/sabrware/inferno/services/core/internal/apperror"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const AllowedSIDsEnv = "INFERNO_ALLOWED_CLIENT_SIDS"
+
+// AllowedClientSIDValue is the HKLM registry value the MSI writes with the
+// installing user's SID when the service is installed as LocalSystem.
+const AllowedClientSIDValue = "AllowedClientSID"
+
+const registryKey = `Software\SabrWare\INFERNO`
 
 func currentUserSID() (string, error) {
 	token := windows.GetCurrentProcessToken()
@@ -26,7 +33,26 @@ func currentUserSID() (string, error) {
 	return user.User.Sid.String(), nil
 }
 
-func allowedClientSIDs() ([]string, error) {
+// registryAllowedSIDs reads the SID left by the installer, if any.
+func registryAllowedSIDs() []string {
+	key, err := registry.OpenKey(registry.LOCAL_MACHINE, registryKey, registry.QUERY_VALUE)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = key.Close() }()
+	value, _, err := key.GetStringValue(AllowedClientSIDValue)
+	if err != nil || value == "" {
+		return nil
+	}
+	return []string{value}
+}
+
+// AllowedClientsFile lists extra SIDs (one per line) that may talk to the
+// service. The installer writes the interactive user's SID here when the
+// service runs as LocalSystem.
+const AllowedClientsFile = "allowed_clients.txt"
+
+func allowedClientSIDs(dataDir string) ([]string, error) {
 	seen := map[string]bool{}
 	var out []string
 	add := func(sid string) {
@@ -44,6 +70,24 @@ func allowedClientSIDs() ([]string, error) {
 	add(serviceSID)
 	for _, sid := range strings.Split(os.Getenv(AllowedSIDsEnv), ",") {
 		add(strings.TrimSpace(sid))
+	}
+	for _, sid := range registryAllowedSIDs() {
+		add(sid)
+	}
+	if dataDir != "" {
+		body, err := os.ReadFile(filepath.Join(dataDir, AllowedClientsFile))
+		switch {
+		case err == nil:
+			for _, line := range strings.Split(string(body), "\n") {
+				line = strings.TrimSpace(line)
+				if line == "" || strings.HasPrefix(line, "#") {
+					continue
+				}
+				add(line)
+			}
+		case !errors.Is(err, os.ErrNotExist):
+			return nil, fmt.Errorf("read allowed clients: %w", err)
+		}
 	}
 	return out, nil
 }
@@ -96,6 +140,15 @@ func LoadOrCreateClientKey(dataDir string, sids []string) ([]byte, error) {
 		key, err := hex.DecodeString(strings.TrimSpace(string(body)))
 		if err != nil || len(key) != 32 {
 			return nil, apperror.New(apperror.ConfigurationError, "stored IPC key is invalid")
+		}
+		// When running elevated (the SYSTEM service), re-assert the ACL so a
+		// key created earlier by a user-session process is shared correctly.
+		// A non-elevated process cannot change a SYSTEM-owned DACL and does
+		// not need to: it can already read the key.
+		if windows.GetCurrentProcessToken().IsElevated() {
+			if err := applyFileACL(path, keySDDL(sids)); err != nil {
+				return nil, err
+			}
 		}
 		return key, nil
 	} else if !errors.Is(err, os.ErrNotExist) {

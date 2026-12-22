@@ -43,7 +43,7 @@ type Server struct {
 }
 
 func NewServer(dataDir string, registry *service.Registry, log *slog.Logger) (*Server, error) {
-	sids, err := allowedClientSIDs()
+	sids, err := allowedClientSIDs(dataDir)
 	if err != nil {
 		return nil, err
 	}

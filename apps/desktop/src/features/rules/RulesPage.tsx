@@ -65,13 +65,13 @@ export default function RulesPage() {
       );
     },
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(queryKeys.categories, data);
-      setCategories(data);
+      queryClient.setQueryData(queryKeys.categories, data.categories);
+      setCategories(data.categories);
       void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
-      const name = data.find((category) => category.id === variables.id)?.name ?? "Category";
+      const name = data.categories.find((category) => category.id === variables.id)?.name ?? "Category";
       addToast({
-        title: `${name} ${variables.enabled ? "enabled" : "disabled"} (preview)`,
-        description: "Only local preview state changed. No filtering was applied.",
+        title: `${name} ${variables.enabled ? "enabled" : "disabled"}${categoriesQuery.source === "backend" ? "" : " (preview)"}`,
+        description: categoriesQuery.source === "backend" ? "Category toggled in Core Service database." : "Only local preview state changed. No filtering was applied.",
         variant: variables.enabled ? "success" : "info",
       });
     },
@@ -85,13 +85,13 @@ export default function RulesPage() {
     mutationFn: ({ id, values }: { id: string | null; values: RuleForm }) =>
       id ? services.rules.updateRule(id, values) : services.rules.createRule(values),
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(queryKeys.rules, data);
-      setRules(data);
+      queryClient.setQueryData(queryKeys.rules, data.rules);
+      setRules(data.rules);
       void queryClient.invalidateQueries({ queryKey: queryKeys.rules });
       setModalOpen(false);
       addToast({
-        title: variables.id ? "Rule updated (preview)" : "Rule added (preview)",
-        description: "Saved to local preview state only. No DNS filtering was changed.",
+        title: variables.id ? "Rule updated" : "Rule added",
+        description: rulesQuery.source === "backend" ? "Rule saved to Core Service database." : "Saved to local preview state only. No DNS filtering was changed.",
         variant: "success",
       });
     },
@@ -112,12 +112,12 @@ export default function RulesPage() {
       );
     },
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(queryKeys.rules, data);
-      setRules(data);
+      queryClient.setQueryData(queryKeys.rules, data.rules);
+      setRules(data.rules);
       void queryClient.invalidateQueries({ queryKey: queryKeys.rules });
       addToast({
-        title: `Rule ${variables.enabled ? "enabled" : "disabled"} (preview)`,
-        description: "Only local preview state changed. No DNS filtering was applied.",
+        title: `Rule ${variables.enabled ? "enabled" : "disabled"}${rulesQuery.source === "backend" ? "" : " (preview)"}`,
+        description: rulesQuery.source === "backend" ? "Rule toggled in Core Service database." : "Only local preview state changed. No DNS filtering was applied.",
         variant: variables.enabled ? "success" : "info",
       });
     },
@@ -130,10 +130,10 @@ export default function RulesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => services.rules.deleteRule(id),
     onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.rules, data);
-      setRules(data);
+      queryClient.setQueryData(queryKeys.rules, data.rules);
+      setRules(data.rules);
       void queryClient.invalidateQueries({ queryKey: queryKeys.rules });
-      addToast({ title: "Rule deleted (preview)", description: "Removed from local preview state only.", variant: "info" });
+      addToast({ title: "Rule deleted", description: rulesQuery.source === "backend" ? "Rule removed from Core Service database." : "Removed from local preview state only.", variant: "info" });
     },
     onError: () => {
       addToast({ title: "Could not delete rule", description: "The preview service did not respond.", variant: "error" });
@@ -276,7 +276,7 @@ export default function RulesPage() {
         subtitle="Categories and custom domain rules"
         actions={
           <span className="rounded-full border border-[var(--border-color)] bg-[var(--hover-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-            Demo / preview
+            {categoriesQuery.source === "backend" ? "Backend data" : "Demo / preview"}
           </span>
         }
       />
@@ -352,7 +352,9 @@ export default function RulesPage() {
           </GlassCard>
 
           <p className="pb-2 text-center text-[10px] text-[var(--text-tertiary)]">
-            INFERNO preview — categories and rules are simulated local data. No DNS filtering is active.
+            {categoriesQuery.source === "backend"
+              ? "Backend data — categories and rules from Core Service database. DNS filtering applies when protection is enabled."
+              : "INFERNO preview — categories and rules are simulated local data. No DNS filtering is active."}
           </p>
         </div>
       </div>

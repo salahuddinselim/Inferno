@@ -92,7 +92,7 @@ export default function DevicesPage() {
     );
   }
 
-  const allDevices = devices.data;
+  const allDevices = devices.data ?? [];
   const selected = allDevices.find((device) => device.id === selectedId) ?? null;
   const detailRows = selected
     ? [
@@ -112,7 +112,7 @@ export default function DevicesPage() {
         subtitle="Managed devices on this network"
         actions={
           <span className="rounded-full border border-[var(--border-color)] bg-[var(--hover-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-            Discovered devices
+            {devices.source === "backend" ? "Backend data" : "Discovered devices"}
           </span>
         }
       />
@@ -150,7 +150,9 @@ export default function DevicesPage() {
           )}
 
           <p className="pb-2 text-center text-[10px] text-[var(--text-tertiary)]">
-            INFERNO reads the local ARP cache. No device is scanned or contacted; activity and policy data are not collected yet.
+            {devices.source === "backend"
+              ? "Backend data — devices from local ARP cache. No device is scanned or contacted; activity and policy data are not collected yet."
+              : "INFERNO reads the local ARP cache. No device is scanned or contacted; activity and policy data are not collected yet."}
           </p>
         </div>
       </div>

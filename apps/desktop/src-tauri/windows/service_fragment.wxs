@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Installs the INFERNO Core Service with the MSI. WiX prunes fragments that
+  nothing references, so this lives in a ComponentGroup pulled in through
+  bundle.windows.wix.componentGroupRefs.
+
+  The service host executable is installed at INSTALLDIR\inferno-service.exe
+  (a second copy next to the resources\ one, because MSI forbids two
+  components owning the same file path). ServiceControl stops the service
+  gracefully on uninstall, which restores any DNS changes.
+
+  AllowedClientSID records the installing user's SID so the LocalSystem
+  service can authorize their IPC client.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <ComponentGroup Id="InfernoServiceComponentGroup" Directory="INSTALLDIR">
+      <Component Id="InfernoServiceHost" Guid="B6C0E1F2-7C1A-4B3E-9E4D-2A6F5C8D9E01" Win64="yes">
+        <File Id="InfernoServiceHostExe" Source="$(var.SourceDir)\..\resources\inferno-service.exe" KeyPath="yes" />
+        <ServiceInstall Id="InfernoServiceInstall"
+                        Name="INFERNO"
+                        DisplayName="INFERNO Core Service"
+                        Description="DNS filtering and network protection for INFERNO."
+                        Type="ownProcess"
+                        Start="auto"
+                        ErrorControl="normal"
+                        Account="LocalSystem"
+                        Vital="yes" />
+        <ServiceControl Id="InfernoServiceControl"
+                        Name="INFERNO"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall"
+                        Wait="yes" />
+        <RegistryValue Root="HKLM" Key="Software\SabrWare\INFERNO" Name="AllowedClientSID" Type="string" Value="[UserSID]" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

@@ -1,21 +1,21 @@
 import type { UpdatesService } from "@/services/interfaces";
-import type { UpdateState } from "@/types";
+import type { UpdateState, UpdatesResponse } from "@/types";
 import { initialUpdates } from "./data";
 import { delay } from "./storage";
 
 let state: UpdateState = structuredClone(initialUpdates);
 
 export const mockUpdatesService: UpdatesService = {
-  get: () => delay(state, 260),
+  get: () => delay({ ...state, source: "preview" }, 260),
 
-  async checkForUpdates() {
+  async checkForUpdates(): Promise<UpdatesResponse> {
     state = { ...state, appUpdate: "checking" };
     await new Promise((resolve) => window.setTimeout(resolve, 900));
     state = { ...state, appUpdate: "up-to-date", blocklistUpdate: "available" };
-    return structuredClone(state);
+    return { ...structuredClone(state), source: "preview" };
   },
 
-  async updateBlocklist() {
+  async updateBlocklist(): Promise<UpdatesResponse> {
     state = { ...state, blocklistUpdate: "updating" };
     await new Promise((resolve) => window.setTimeout(resolve, 1_100));
     state = {
@@ -35,6 +35,10 @@ export const mockUpdatesService: UpdatesService = {
         ...state.history,
       ],
     };
-    return structuredClone(state);
+    return { ...structuredClone(state), source: "preview" };
+  },
+
+  async installUpdate(): Promise<void> {
+    // Mock: no-op
   },
 };

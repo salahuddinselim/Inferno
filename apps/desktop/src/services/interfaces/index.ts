@@ -4,17 +4,21 @@ import type {
   CustomRule,
   DashboardData,
   Device,
+  DevicesResponse,
   DiagnosticsData,
-  FilterCategory,
   FilterCategoryId,
   Paginated,
   ActivityRecord,
   ProtectionData,
   ProtectionMode,
-  Schedule,
+  RouterGuidanceData,
+  RulesResponse,
   ScheduleDraft,
+  SchedulesResponse,
   SecurityConfig,
-  UpdateState,
+  SecurityConfigResponse,
+  CategoriesResponse,
+  UpdatesResponse,
 } from "@/types";
 
 /**
@@ -31,10 +35,11 @@ export interface ProtectionService {
   getState(): Promise<ProtectionData>;
   setEnabled(enabled: boolean): Promise<ProtectionData>;
   setMode(mode: ProtectionMode): Promise<ProtectionData>;
+  getRouterGuidance(): Promise<RouterGuidanceData>;
 }
 
 export interface DeviceService {
-  list(): Promise<Device[]>;
+  list(): Promise<DevicesResponse>;
   getById(id: string): Promise<Device | null>;
 }
 
@@ -43,31 +48,32 @@ export interface ActivityService {
 }
 
 export interface RulesService {
-  listCategories(): Promise<FilterCategory[]>;
-  listRules(): Promise<CustomRule[]>;
-  setCategoryEnabled(id: FilterCategoryId, enabled: boolean): Promise<FilterCategory[]>;
-  createRule(input: Omit<CustomRule, "id" | "createdAt">): Promise<CustomRule[]>;
-  updateRule(id: string, patch: Partial<CustomRule>): Promise<CustomRule[]>;
-  deleteRule(id: string): Promise<CustomRule[]>;
+  listCategories(): Promise<CategoriesResponse>;
+  listRules(): Promise<RulesResponse>;
+  setCategoryEnabled(id: FilterCategoryId, enabled: boolean): Promise<CategoriesResponse>;
+  createRule(input: Omit<CustomRule, "id" | "createdAt">): Promise<RulesResponse>;
+  updateRule(id: string, patch: Partial<CustomRule>): Promise<RulesResponse>;
+  deleteRule(id: string): Promise<RulesResponse>;
 }
 
 export interface ScheduleService {
-  list(): Promise<Schedule[]>;
-  create(draft: ScheduleDraft): Promise<Schedule[]>;
-  update(id: string, draft: ScheduleDraft): Promise<Schedule[]>;
-  delete(id: string): Promise<Schedule[]>;
-  setEnabled(id: string, enabled: boolean): Promise<Schedule[]>;
+  list(): Promise<SchedulesResponse>;
+  create(draft: ScheduleDraft): Promise<SchedulesResponse>;
+  update(id: string, draft: ScheduleDraft): Promise<SchedulesResponse>;
+  delete(id: string): Promise<SchedulesResponse>;
+  setEnabled(id: string, enabled: boolean): Promise<SchedulesResponse>;
 }
 
 export interface SecurityService {
-  get(): Promise<SecurityConfig>;
-  update(patch: Partial<SecurityConfig>): Promise<SecurityConfig>;
+  get(): Promise<SecurityConfigResponse>;
+  update(patch: Partial<SecurityConfig>): Promise<SecurityConfigResponse>;
 }
 
 export interface UpdatesService {
-  get(): Promise<UpdateState>;
-  checkForUpdates(): Promise<UpdateState>;
-  updateBlocklist(): Promise<UpdateState>;
+  get(): Promise<UpdatesResponse>;
+  checkForUpdates(): Promise<UpdatesResponse>;
+  updateBlocklist(): Promise<UpdatesResponse>;
+  installUpdate(): Promise<void>;
 }
 
 export interface DiagnosticsService {

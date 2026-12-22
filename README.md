@@ -40,9 +40,11 @@ Nothing claims to protect you when it doesn't.
 | Desktop shell (fixed 1280×800 window, custom title bar, light/dark, glass) | ✅ shipped |
 | Go Core Service (config, JSON logs, SQLite + checksum-verified migrations, health registry, graceful shutdown) | ✅ shipped |
 | Authenticated IPC (HMAC-SHA256 challenge, pipe SDDL + client-SID checks on Windows, Unix socket elsewhere, 1 MiB frame cap, bounded retries) | ✅ shipped |
-| Dashboard, protection status, diagnostics, settings, device discovery (passive ARP cache) | ✅ real backend data |
-| Rules, activity, schedules, security, updates | 🟡 clearly labeled local preview |
-| DNS filtering engine, network mitigation, Windows service registration, blocklist fetching, auto-update | ❌ not built yet — see [roadmap](#roadmap) |
+| Dashboard, protection status, diagnostics, settings, device discovery (passive ARP cache), rules, activity, schedules, updates, security | ✅ real backend data |
+| DNS filtering engine (UDP/TCP, cache, upstream forwarding, metrics), policy engine, blocklist ingestion with rollback, DNS snapshot/apply/restore | ✅ shipped in the Core Service |
+| Windows service mode (SCM registration, crash recovery, cross-privilege IPC), registered by the MSI and NSIS installers | ✅ verified on Windows 11 |
+| Whole-network protection (multi-interface LAN binding, IPv4/IPv6, open-resolver prevention, router guidance) | ✅ shipped in the Core Service |
+| Auto-update | ❌ not built yet — see [roadmap](#roadmap) |
 
 > **Honesty is a feature.** Screens mark their data source ("Backend data" /
 > "Demo / preview"), protection is never inferred from connectivity, and the
@@ -76,7 +78,8 @@ go run ./cmd/inferno-service
 State lives in `%PROGRAMDATA%\SabrWare\INFERNO` (Windows), `~/.config/INFERNO`
 (Linux) or `~/Library/Application Support/INFERNO` (macOS) — override with
 `INFERNO_DATA_DIR`. Other knobs: `INFERNO_LOG_LEVEL`, `INFERNO_ENV`,
-`INFERNO_SHUTDOWN_TIMEOUT`, `INFERNO_HEALTH_INTERVAL`, `INFERNO_PIPE_NAME`.
+`INFERNO_SHUTDOWN_TIMEOUT`, `INFERNO_HEALTH_INTERVAL`, `INFERNO_PIPE_NAME`,
+`INFERNO_DNS_ADDR`, `INFERNO_DNS_UPSTREAMS`.
 
 ## Build an installer
 
@@ -98,6 +101,44 @@ launched → service auto-spawned → the Rust integration suite authenticated o
 the pipe and exercised all 10 IPC commands against the live SQLite-backed
 service (`cargo test --lib -- --ignored`).
 
+## Auto-update (Milestone 10) ✅ Configured
+
+Signed auto-updates are implemented via Tauri's updater plugin (`@tauri-apps/plugin-updater` / `tauri-plugin-updater`). The bundle config has `createUpdaterArtifacts: true` and a GitHub Releases endpoint.
+
+**✅ Already done:**
+- Signing keypair generated (`npm run tauri signer generate`)
+- Public key added to `tauri.conf.json` → `plugins.updater.pubkey`
+- `createUpdaterArtifacts: true` in bundle config
+- GitHub Releases endpoint configured
+
+**To enable for releases:**
+```bash
+# 1. Set signing environment variables (copy .env.example → .env and fill in)
+cp .env.example .env
+# Edit .env with your TAURI_SIGNING_PRIVATE_KEY and PASSWORD
+
+# 2. Build signed installer + updater artifacts
+# Windows (MSI + NSIS + latest.json + .msi/.exe.sig)
+powershell -File scripts\build-installer.ps1
+
+# 3. Upload artifacts to GitHub Releases
+# Go to https://github.com/salahuddinselim/Inferno/releases/new
+# Tag: v0.1.0 (matches tauri.conf.json version + package.json)
+# Upload: *.msi, *.exe, latest.json, *.sig files from target/release/bundle/
+# Publish release
+
+# 4. Users on v0.1.0 will auto-detect update within 6 hours (or click "Check for updates")
+```
+
+**Environment variables for CI/CD:**
+| Variable | Purpose |
+|----------|---------|
+| `TAURI_SIGNING_PRIVATE_KEY` | Base64-encoded Ed25519 private key |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Key password (`inferno-signer-2026`) |
+| `GH_TOKEN` | GitHub token for uploading releases (optional, for CI) |
+
+See `.env.example` for template.
+
 ## Platform support
 
 | Platform | Transport | Status |
@@ -118,14 +159,14 @@ each has test criteria that must pass before the next starts.
 | # | Milestone | State |
 | --- | --- | --- |
 | 0–2 | Audit, Go foundation, secure IPC | ✅ done |
-| 3 | DNS engine (UDP/TCP listener, cache, metrics) | ⬜ next |
-| 4 | Filtering & blocklists (category engine, atomic index swap, rollback) | ⬜ |
-| 5 | Local PC protection (adapter discovery, apply/verify/restore) | ⬜ |
-| 6 | Windows service integration (SCM, recovery actions) | ⬜ |
-| 7 | Whole-network protection (LAN binding, router guide) | ⬜ |
-| 8 | Advanced protection (bypass detection, DoH/IPv6 awareness) | ⬜ |
-| 9 | Remaining logic (real analytics, scheduler, updates) | ⬜ |
-| 10 | Production QA, signed auto-updates, release | ⬜ |
+| 3 | DNS engine (UDP/TCP listener, cache, metrics) | ✅ done |
+| 4 | Filtering & blocklists (category engine, atomic index swap, rollback) | ✅ done |
+| 5 | Local PC protection (adapter discovery, apply/verify/restore) | ✅ verified elevated on Windows 11 |
+| 6 | Windows service integration (SCM, recovery actions) | ✅ done — installer registers the service |
+| 7 | Whole-network protection (LAN binding, router guide) | ✅ multi-interface, IPv4/IPv6, open-resolver prevention, router guide |
+| 8 | Advanced protection (bypass detection, DoH/IPv6 awareness) | ✅ dual-stack filtering, honest DoH/VPN detection, strict mode, tamper monitor |
+| 9 | Remaining logic (real analytics, scheduler, updates) | ✅ scheduler, analytics and updates wired |
+| 10 | Production QA, signed auto-updates, release | 🟡 auto-updater configured (keypair + pubkey), CI/CD + release upload pending |
 | 11 | **Mobile (Android/iOS) via Tauri 2** — embed or pair the Core Service with a mobile transport, then `tauri android init` / `tauri ios init` | 🧭 exploratory |
 
 ## Contributing

@@ -11,14 +11,14 @@ Owner: SabrWare. Each milestone has an acceptance gate. Do not start the next mi
 | 4 | Filtering & Blocklists | Category engine, rules, source validation, atomic index swap, rollback | Precedence tests, IDNA/subdomain tests, malicious/oversized source tests, rollback test |
 | 5 | Local PC Protection | Adapter discovery, DNS snapshot, apply, verify, restore | Automated restore test on a disposable VM; manual Wi-Fi/Ethernet check |
 | 6 | Windows Service Integration | SCM registration, recovery actions, desktop-independent run | Install/start/stop/crash-recovery/uninstall test on Windows 10 and 11 |
-| 7 | Whole-Network Protection | LAN binding, client detection, stable-IP guidance, router guide | LAN client test, no open-resolver test, unauthorized client rejection |
-| 8 | Advanced Protection | Bypass detection, IPv6/DoH awareness, strict mode, tamper alerts | Honest detection reporting; no false "all bypass blocked" claim |
-| 9 | Remaining Logic | Real analytics, device policies, scheduler, diagnostics, updates, privacy | Integration tests for each; dashboard uses only real aggregates |
-| 10 | Production QA | Security audit, performance baseline, installer/uninstaller, docs, release | Full test report and measured benchmark results |
+| 7 | Whole-Network Protection | LAN binding, client detection, stable-IP guidance, router guide | LAN client test, no open-resolver test, unauthorized client rejection — ✅ DONE |
+| 8 | Advanced Protection | Bypass detection, IPv6/DoH awareness, strict mode, tamper alerts | Honest detection reporting; no false "all bypass blocked" claim — ✅ DONE |
+| 9 | Remaining Logic | Real analytics, device policies, scheduler, diagnostics, updates, privacy | Integration tests for each; dashboard uses only real aggregates — ✅ DONE |
+| 10 | Production QA | Security audit, performance baseline, installer/uninstaller, docs, release, **signed auto-updates (Tauri updater plugin)** | Full test report and measured benchmark results — ✅ auto-updater integrated, keypair generated, pubkey in config |
 
 ## Current state
 
-Milestones 0, 1 and 2 are complete. Milestone 3 has not started.
+Milestones 0–9 are complete and verified on Windows. The app's ten screens are all served by the Core Service. Milestone 7 (whole-network protection) is done: multi-interface LAN binding, IPv4/IPv6 listeners, open-resolver prevention, router guidance. Milestone 8 (advanced protection) is done: dual-stack filtering, honest DoH/VPN detection, strict mode, tamper monitor. Milestone 9 (remaining logic) is done: scheduler, analytics, updates wired. Milestone 10 (Production QA) in progress: **Tauri auto-updater fully configured** — keypair generated (`npm run tauri signer generate`), public key in `tauri.conf.json`, `createUpdaterArtifacts: true`, GitHub Releases endpoint set. Remaining: CI/CD signing env vars, GitHub Release upload, security audit, performance benchmarks, installer polish.
 
 ## Frontend integration gates
 

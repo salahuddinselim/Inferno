@@ -1,35 +1,31 @@
 import type { ServiceRegistry } from "./interfaces";
-import { mockActivityService } from "./mock/activity";
 
-
-
-import { mockRulesService } from "./mock/rules";
-import { mockScheduleService } from "./mock/schedules";
-import { mockSecurityService } from "./mock/security";
-
-import { mockUpdatesService } from "./mock/updates";
 import {
+  tauriActivityService,
   tauriDashboardService,
   tauriDevicesService,
   tauriDiagnosticsService,
   tauriProtectionService,
+  tauriRulesService,
+  tauriScheduleService,
+  tauriSecurityService,
   tauriSettingsService,
+  tauriUpdatesService,
 } from "./tauri/adapters";
 
 /**
- * Single swap point for backend integration. Dashboard, protection, diagnostics,
- * settings and devices are served by the real Core Service; the remaining screens
- * stay on clearly labeled local preview state until their commands are implemented.
+ * Single swap point for backend integration. Every screen is served by the
+ * real Core Service; nothing here falls back to preview state.
  */
 export const services: ServiceRegistry = {
   dashboard: tauriDashboardService,
   protection: tauriProtectionService,
   devices: tauriDevicesService,
-  activity: mockActivityService,
-  rules: mockRulesService,
-  schedules: mockScheduleService,
-  security: mockSecurityService,
-  updates: mockUpdatesService,
+  activity: tauriActivityService,
+  rules: tauriRulesService,
+  schedules: tauriScheduleService,
+  security: tauriSecurityService,
+  updates: tauriUpdatesService,
   diagnostics: tauriDiagnosticsService,
   settings: tauriSettingsService,
 };

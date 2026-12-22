@@ -204,15 +204,52 @@ func TestUpdateSettingsAcceptsFullValidPatch(t *testing.T) {
 	}
 }
 
+func TestSecurityConfigRoundTrip(t *testing.T) {
+	registry := testRegistry(t)
+	response := call(t, registry, api.GetSecurityConfig, `{}`)
+	if !response.Success {
+		t.Fatalf("GetSecurityConfig failed: %+v", response.Error)
+	}
+	var data api.SecurityConfigData
+	if err := json.Unmarshal(response.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Source != "backend" || data.StrictMode {
+		t.Fatalf("unexpected defaults: %+v", data)
+	}
+
+	response = call(t, registry, api.UpdateSecurityConfig, `{"strictMode":true,"tamperAlerts":false}`)
+	if !response.Success {
+		t.Fatalf("UpdateSecurityConfig failed: %+v", response.Error)
+	}
+	if err := json.Unmarshal(response.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	if !data.StrictMode || data.TamperAlerts {
+		t.Fatalf("update not reflected: %+v", data)
+	}
+	stored, ok, err := registry.deps.Repos.Settings.Get(context.Background(), "security.config")
+	if err != nil || !ok || !strings.Contains(stored.Value, `"strictMode":true`) {
+		t.Fatalf("security settings not persisted: ok=%v err=%v value=%s", ok, err, stored.Value)
+	}
+}
+
 func TestUnsupportedAndInvalidRequests(t *testing.T) {
 	registry := testRegistry(t)
-	unknown := api.Request{APIVersion: api.APIVersion, RequestID: "req", Command: "EnableProtection"}
-	response, err := registry.Dispatch(context.Background(), unknown)
+	// EnableProtection is a known command now; without a protection service
+	// wired into this registry it must fail with configuration_error.
+	known := api.Request{APIVersion: api.APIVersion, RequestID: "req", Command: api.EnableProtection}
+	response, err := registry.Dispatch(context.Background(), known)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Error == nil || response.Error.Code != apperror.UnsupportedOperation {
-		t.Fatalf("unsupported command accepted: %+v", response)
+	if response.Error == nil || response.Error.Code != apperror.ConfigurationError {
+		t.Fatalf("expected configuration_error without a protection service: %+v", response)
+	}
+	unknown := api.Request{APIVersion: api.APIVersion, RequestID: "req", Command: "DefinitelyNotACommand"}
+	response, _ = registry.Dispatch(context.Background(), unknown)
+	if response.Error == nil || (response.Error.Code != apperror.UnsupportedOperation && response.Error.Code != apperror.UnknownCommand) {
+		t.Fatalf("unknown command accepted: %+v", response)
 	}
 	badVersion := api.Request{APIVersion: "99", RequestID: "req", Command: api.GetSettings}
 	response, _ = registry.Dispatch(context.Background(), badVersion)

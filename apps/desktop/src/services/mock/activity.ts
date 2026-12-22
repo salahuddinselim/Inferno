@@ -28,6 +28,7 @@ export const mockActivityService: ActivityService = {
         total: filtered.length,
         page: query.page,
         pageSize: query.pageSize,
+        source: "preview",
       },
       240,
     );

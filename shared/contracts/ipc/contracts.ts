@@ -14,7 +14,25 @@ export type ApiCommand =
   | "GetFilteringRules"
   | "GetActivity"
   | "GetDiagnostics"
-  | "GetNetworkInterfaces";
+  | "GetNetworkInterfaces"
+  | "SetCategoryEnabled"
+  | "CreateDomainRule"
+  | "DeleteDomainRule"
+  | "GetBlocklistSources"
+  | "UpdateBlocklists"
+  | "EnableProtection"
+  | "DisableProtection"
+  | "ConfigureLocalDNS"
+  | "RestoreNetworkSettings"
+  | "GetSchedules"
+  | "SaveSchedule"
+  | "DeleteSchedule"
+  | "SetScheduleEnabled"
+  | "GetUpdateState"
+  | "GetSecurityConfig"
+  | "UpdateSecurityConfig"
+  | "GetLANStatus"
+  | "SetLANEnabled";
 
 export const API_COMMANDS: readonly ApiCommand[] = [
   "GetSystemStatus",
@@ -27,17 +45,27 @@ export const API_COMMANDS: readonly ApiCommand[] = [
   "GetActivity",
   "GetDiagnostics",
   "GetNetworkInterfaces",
-];
-
-export const UNSUPPORTED_COMMANDS: readonly string[] = [
+  "SetCategoryEnabled",
+  "CreateDomainRule",
+  "DeleteDomainRule",
+  "GetBlocklistSources",
+  "UpdateBlocklists",
   "EnableProtection",
   "DisableProtection",
   "ConfigureLocalDNS",
   "RestoreNetworkSettings",
-  "UpdateBlocklists",
-  "CreateDomainRule",
-  "DeleteDomainRule",
+  "GetSchedules",
+  "SaveSchedule",
+  "DeleteSchedule",
+  "SetScheduleEnabled",
+  "GetUpdateState",
+  "GetSecurityConfig",
+  "UpdateSecurityConfig",
+  "GetLANStatus",
+  "SetLANEnabled",
 ];
+
+export const UNSUPPORTED_COMMANDS: readonly string[] = [];
 
 export type ApiErrorCode =
   | "invalid_request"
@@ -201,6 +229,29 @@ export interface NetworkInterfaceData {
 
 export interface NetworkInterfacesData {
   interfaces: NetworkInterfaceData[];
+  source: "preview" | "backend";
+}
+
+export interface LANStatusData {
+  enabled: boolean;
+  address: string;
+  addresses: string[];
+  source: "preview" | "backend";
+}
+
+export interface SetLANEnabledRequest {
+  enabled: boolean;
+}
+
+export interface RouterInfo {
+  name: string;
+  configSteps: string[];
+}
+
+export interface RouterGuidanceData {
+  lanAddresses: string[];
+  instructions: string;
+  commonRouters: RouterInfo[];
   source: "preview" | "backend";
 }
 

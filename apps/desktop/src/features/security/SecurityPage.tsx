@@ -84,8 +84,8 @@ export default function SecurityPage() {
       setBusyToggle(null);
       const label = toggleMeta.find((item) => item.key === variables.key)?.label ?? "Setting";
       addToast({
-        title: `${label} ${variables.value ? "enabled" : "disabled"} (preview)`,
-        description: "Only local preview state changed. No network enforcement is active.",
+        title: `${label} ${variables.value ? "enabled" : "disabled"}${securityQuery.data?.source === "backend" ? "" : " (preview)"}`,
+        description: securityQuery.data?.source === "backend" ? "Security setting updated in Core Service." : "Only local preview state changed. No network enforcement is active.",
         variant: variables.value ? "success" : "info",
       });
     },
@@ -165,7 +165,7 @@ export default function SecurityPage() {
         subtitle="Hardening and detection settings"
         actions={
           <span className="rounded-full border border-[var(--border-color)] bg-[var(--hover-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-            Demo / preview
+            {securityQuery.data?.source === "backend" ? "Backend data" : "Demo / preview"}
           </span>
         }
       />
@@ -177,18 +177,20 @@ export default function SecurityPage() {
                 <ShieldAlert className="h-4 w-4" />
               </span>
               <div>
-                <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">Configuration and status preview only</h2>
+                <h2 className="text-[13px] font-semibold text-[var(--text-primary)]">
+                  {securityQuery.data?.source === "backend" ? "Real-time security configuration" : "Configuration and status preview only"}
+                </h2>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                  Every setting and status card on this screen is backed by local demo state. These are interface previews
-                  only: no DNS setting, firewall rule, IPv6 configuration, or network enforcement is changed. Nothing here
-                  protects, filters, or modifies traffic on this device.
+                  {securityQuery.data?.source === "backend"
+                    ? "Settings and detections come from the Core Service. DoH/VPN detection runs against live network adapters. Strict mode and tamper alerts are enforced when protection is enabled."
+                    : "Every setting and status card on this screen is backed by local demo state. These are interface previews only: no DNS setting, firewall rule, IPv6 configuration, or network enforcement is changed. Nothing here protects, filters, or modifies traffic on this device."}
                 </p>
               </div>
             </div>
           </GlassCard>
 
           <GlassCard>
-            <CardHeader title="Protection settings" subtitle="Toggle local preview flags — no system changes are made" />
+            <CardHeader title="Protection settings" subtitle={securityQuery.data?.source === "backend" ? "Toggle security flags — changes applied to Core Service" : "Toggle local preview flags — no system changes are made"} />
             <div className="grid grid-cols-2 gap-3">
               {toggleMeta.map((item) => {
                 const Icon = item.icon;
@@ -229,30 +231,34 @@ export default function SecurityPage() {
             <GlassCard>
               <CardHeader
                 title="Secure DNS (DoH)"
-                subtitle="Simulated detection status"
+                subtitle={securityQuery.data?.source === "backend" ? "Real-time DoH detection from network adapters" : "Simulated detection status"}
                 action={<ShieldCheck className="h-4 w-4 text-[var(--text-tertiary)]" />}
               />
               <StatusBadge status={data.dohDetection} label={dohLabel} />
               <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                This badge reflects preview state only. No encrypted DNS traffic was inspected on your network.
+                {securityQuery.data?.source === "backend"
+                  ? "Detection runs against browser policies and network adapter DNS configuration."
+                  : "This badge reflects preview state only. No encrypted DNS traffic was inspected on your network."}
               </p>
             </GlassCard>
 
             <GlassCard>
               <CardHeader
                 title="VPN / proxy"
-                subtitle="Simulated detection status"
+                subtitle={securityQuery.data?.source === "backend" ? "Real-time VPN adapter detection" : "Simulated detection status"}
                 action={<Globe2 className="h-4 w-4 text-[var(--text-tertiary)]" />}
               />
               <StatusBadge status={data.vpnDetection} label={vpnLabel} />
               <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                This badge reflects preview state only. No VPN or proxy detection ran against your connections.
+                {securityQuery.data?.source === "backend"
+                  ? "Detection runs against network adapter names and known VPN signatures."
+                  : "This badge reflects preview state only. No VPN or proxy detection ran against your connections."}
               </p>
             </GlassCard>
           </div>
 
           <GlassCard>
-            <CardHeader title="Security recommendations" subtitle="Preview guidance — actions navigate or explain" />
+            <CardHeader title="Security recommendations" subtitle={securityQuery.data?.source === "backend" ? "Real-time guidance from Core Service detections" : "Preview guidance — actions navigate or explain"} />
             {data.recommendations.length === 0 ? (
               <p className="text-[11px] text-[var(--text-secondary)]">No recommendations in this preview.</p>
             ) : (
@@ -291,7 +297,9 @@ export default function SecurityPage() {
           </GlassCard>
 
           <p className="pb-2 text-center text-[10px] text-[var(--text-tertiary)]">
-            INFERNO preview — security settings are simulated local state. No network enforcement is active.
+            {securityQuery.data?.source === "backend"
+              ? "Backend data — DoH/VPN detection, strict mode, tamper alerts from Core Service. Network enforcement active when protection is enabled."
+              : "INFERNO preview — security settings are simulated local state. No network enforcement is active."}
           </p>
         </div>
       </div>

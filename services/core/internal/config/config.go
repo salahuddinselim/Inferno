@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -16,9 +17,12 @@ const (
 	EnvShutdownTimeout = "INFERNO_SHUTDOWN_TIMEOUT"
 	EnvHealthInterval  = "INFERNO_HEALTH_INTERVAL"
 	EnvEnvironment     = "INFERNO_ENV"
+	EnvDNSAddr         = "INFERNO_DNS_ADDR"
+	EnvDNSUpstreams    = "INFERNO_DNS_UPSTREAMS"
 
 	defaultShutdownTimeout = 15 * time.Second
 	defaultHealthInterval  = 10 * time.Second
+	defaultDNSAddr         = "127.0.0.1:53"
 )
 
 // Config contains all Core Service settings. It is intentionally free of network
@@ -32,6 +36,8 @@ type Config struct {
 	Environment     string
 	ShutdownTimeout time.Duration
 	HealthInterval  time.Duration
+	DNSListenAddr   string
+	DNSUpstreams    []string
 }
 
 // Default returns the on-disk layout used by the installed Windows service.
@@ -58,6 +64,7 @@ func Default() Config {
 		Environment:     "production",
 		ShutdownTimeout: defaultShutdownTimeout,
 		HealthInterval:  defaultHealthInterval,
+		DNSListenAddr:   defaultDNSAddr,
 	}
 }
 
@@ -84,6 +91,17 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("invalid %s: %w", EnvHealthInterval, err)
 		}
 		cfg.HealthInterval = d
+	}
+	if v := os.Getenv(EnvDNSAddr); v != "" {
+		cfg.DNSListenAddr = v
+	}
+	if v := os.Getenv(EnvDNSUpstreams); v != "" {
+		cfg.DNSUpstreams = cfg.DNSUpstreams[:0]
+		for _, part := range strings.Split(v, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				cfg.DNSUpstreams = append(cfg.DNSUpstreams, trimmed)
+			}
+		}
 	}
 
 	if err := cfg.Validate(); err != nil {

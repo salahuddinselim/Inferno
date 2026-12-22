@@ -15,6 +15,15 @@ import (
 )
 
 func main() {
+	// Installer subcommands (install/uninstall) must run before the singleton
+	// check: the running service already owns the mutex.
+	if handled, err := runServiceCommand(os.Args[1:]); handled {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", version.Product, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", version.Product, err)
 		os.Exit(1)
@@ -42,9 +51,6 @@ func run() error {
 	}
 	defer func() { _ = logFile.Close() }()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	logger.Info("starting core service",
 		"product", version.Product,
 		"company", version.Company,
@@ -52,6 +58,19 @@ func run() error {
 		"environment", cfg.Environment)
 
 	application := app.New(cfg, logger)
+
+	// When launched by the Windows Service Control Manager, svc.Run owns the
+	// lifecycle and supplies stop/shutdown requests.
+	if handled, err := runAsWindowsService(application.Run); handled {
+		if err != nil {
+			logger.Error("core service failed", "error", err)
+		}
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	if err := application.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("core service failed", "error", err)
 		return err

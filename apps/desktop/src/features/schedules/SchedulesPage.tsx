@@ -62,13 +62,13 @@ export default function SchedulesPage() {
     mutationFn: ({ id, values }: { id: string | null; values: ScheduleForm }) =>
       id ? services.schedules.update(id, values) : services.schedules.create(values),
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(queryKeys.schedules, data);
-      setSchedules(data);
+      queryClient.setQueryData(queryKeys.schedules, data.schedules);
+      setSchedules(data.schedules);
       void queryClient.invalidateQueries({ queryKey: queryKeys.schedules });
       setModalOpen(false);
       addToast({
-        title: variables.id ? "Schedule updated (preview)" : "Schedule created (preview)",
-        description: "Stored in local preview state only. No device or network settings were changed.",
+        title: variables.id ? "Schedule updated" : "Schedule created",
+        description: schedulesQuery.source === "backend" ? "Schedule saved to Core Service database." : "Stored in local preview state only. No device or network settings were changed.",
         variant: "success",
       });
     },
@@ -89,12 +89,12 @@ export default function SchedulesPage() {
       );
     },
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(queryKeys.schedules, data);
-      setSchedules(data);
+      queryClient.setQueryData(queryKeys.schedules, data.schedules);
+      setSchedules(data.schedules);
       void queryClient.invalidateQueries({ queryKey: queryKeys.schedules });
       addToast({
-        title: `Schedule ${variables.enabled ? "enabled" : "paused"} (preview)`,
-        description: "Only local preview state changed. Nothing was applied to your network.",
+        title: `Schedule ${variables.enabled ? "enabled" : "paused"}${schedulesQuery.source === "backend" ? "" : " (preview)"}`,
+        description: schedulesQuery.source === "backend" ? "Schedule toggled in Core Service database." : "Only local preview state changed. Nothing was applied to your network.",
         variant: variables.enabled ? "success" : "info",
       });
     },
@@ -107,10 +107,10 @@ export default function SchedulesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => services.schedules.delete(id),
     onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.schedules, data);
-      setSchedules(data);
+      queryClient.setQueryData(queryKeys.schedules, data.schedules);
+      setSchedules(data.schedules);
       void queryClient.invalidateQueries({ queryKey: queryKeys.schedules });
-      addToast({ title: "Schedule deleted (preview)", description: "Removed from local preview state only.", variant: "info" });
+      addToast({ title: "Schedule deleted", description: schedulesQuery.source === "backend" ? "Schedule removed from Core Service database." : "Removed from local preview state only.", variant: "info" });
     },
     onError: () => {
       addToast({ title: "Could not delete schedule", description: "The preview service did not respond.", variant: "error" });
@@ -206,7 +206,7 @@ export default function SchedulesPage() {
         subtitle="Time-based rules across your network"
         actions={
           <span className="rounded-full border border-[var(--border-color)] bg-[var(--hover-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-            Demo / preview
+            {schedulesQuery.source === "backend" ? "Backend data" : "Demo / preview"}
           </span>
         }
       />
@@ -215,7 +215,7 @@ export default function SchedulesPage() {
           <GlassCard>
             <CardHeader
               title="Weekly overview"
-              subtitle="Coverage from enabled preview schedules"
+              subtitle={schedulesQuery.source === "backend" ? "Coverage from enabled schedules" : "Coverage from enabled preview schedules"}
               action={<CalendarDays className="h-4 w-4 text-[var(--text-tertiary)]" />}
             />
             <div className="grid grid-cols-7 gap-2">
@@ -241,14 +241,16 @@ export default function SchedulesPage() {
               })}
             </div>
             <p className="mt-3 text-[10px] text-[var(--text-tertiary)]">
-              Counts reflect enabled preview schedules only. Nothing here is applied to your network.
+              {schedulesQuery.source === "backend"
+                ? "Counts reflect enabled schedules from Core Service. Applied when protection is enabled."
+                : "Counts reflect enabled preview schedules only. Nothing here is applied to your network."}
             </p>
           </GlassCard>
 
           <GlassCard>
             <CardHeader
               title="Schedules"
-              subtitle="Preview entries stored locally"
+              subtitle={schedulesQuery.source === "backend" ? "Schedules from Core Service database" : "Preview entries stored locally"}
               action={
                 <PrimaryButton onClick={openCreate}>
                   <Plus className="h-3.5 w-3.5" /> New schedule
@@ -258,7 +260,7 @@ export default function SchedulesPage() {
             {schedules.length === 0 ? (
               <EmptyState
                 title="No schedules yet"
-                message="Create a schedule to preview time-based rules. Nothing will be applied to your network."
+                message={schedulesQuery.source === "backend" ? "Create a schedule to apply time-based rules when protection is enabled." : "Create a schedule to preview time-based rules. Nothing will be applied to your network."}
                 icon={<CalendarDays className="h-5 w-5" />}
                 action={
                   <SecondaryButton onClick={openCreate}>
@@ -344,7 +346,9 @@ export default function SchedulesPage() {
           </GlassCard>
 
           <p className="pb-2 text-center text-[10px] text-[var(--text-tertiary)]">
-            INFERNO preview — schedules are simulated local data. No devices are contacted and no rules are enforced.
+            {schedulesQuery.source === "backend"
+              ? "Backend data — schedules from Core Service database. Applied when protection is enabled."
+              : "INFERNO preview — schedules are simulated local data. No devices are contacted and no rules are enforced."}
           </p>
         </div>
       </div>
@@ -353,7 +357,7 @@ export default function SchedulesPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingId ? "Edit schedule" : "New schedule"}
-        description="Saved to local preview state only — no network rules are applied."
+        description={schedulesQuery.source === "backend" ? "Saved to Core Service database — applied when protection is enabled." : "Saved to local preview state only — no network rules are applied."}
         width={520}
         footer={
           <>
